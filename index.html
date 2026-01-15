@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Challenge ระดับเทพ</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #e9ecef; font-family: 'Sarabun', sans-serif; }
+        .app-container { max-width: 800px; margin: 30px auto; padding: 30px; background: white; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .hidden { display: none !important; }
+        .timer-box { font-size: 1.8rem; font-weight: 800; color: #dc3545; background: #fff0f0; padding: 5px 15px; border-radius: 10px; }
+        
+        /* สไตล์สำหรับเฉลย */
+        .review-item { border-bottom: 1px solid #eee; padding: 15px 0; }
+        .ans-option { padding: 10px; border-radius: 8px; margin-bottom: 5px; border: 1px solid #ddd; }
+        .ans-correct { background-color: #d1e7dd; border-color: #badbcc; color: #0f5132; font-weight: bold; } /* สีเขียว */
+        .ans-wrong { background-color: #f8d7da; border-color: #f5c6cb; color: #842029; text-decoration: line-through; } /* สีแดง */
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="app-container">
+        
+        <div id="view-login" class="text-center">
+            <h1 class="mb-3 fw-bold text-primary">🧠 Quiz Challenge</h1>
+            <h4 class="mb-4">ประลองปัญญา</h4>
+            <div class="card p-4 mb-4 bg-light border-0">
+                <p class="mb-2">กรุณากรอกชื่อเพื่อเริ่มทำแบบทดสอบ</p>
+                <input type="text" id="playerName" class="form-control form-control-lg text-center mb-3" placeholder="ระบุชื่อของคุณ...">
+                <button class="btn btn-primary btn-lg w-100" onclick="goToMenu()">เข้าสู่ระบบ</button>
+            </div>
+        </div>
+
+        <div id="view-menu" class="hidden text-center">
+            <h3 class="mb-4">สวัสดี, <span id="display-name" class="text-primary fw-bold"></span></h3>
+            <div class="alert alert-info">
+                คลังข้อสอบมีทั้งหมด <strong><span id="pool-size">300</span></strong> ข้อ<br>
+                ระบบจะสุ่มมาให้คุณทำ <strong>100</strong> ข้อ
+            </div>
+            <button class="btn btn-primary btn-lg w-100 py-3 mb-3 shadow" onclick="showRules()">
+                เริ่มทำข้อสอบ (ชุดสุ่ม)
+            </button>
+        </div>
+
+        <div id="view-rules" class="hidden">
+            <h3 class="text-danger mb-4 text-center">⚠️ ข้อตกลงการสอบ</h3>
+            <div class="card border-warning mb-4">
+                <div class="card-body">
+                    <ul class="mb-0 fs-5">
+                        <li>มีเวลา <strong>15 นาที</strong> (เฉลี่ยข้อละ 9 วินาที!)</li>
+                        <li>สุ่มคำถาม 100 ข้อ จากคลัง 300 ข้อ</li>
+                        <li><strong>ห้ามย้อนกลับ</strong> มาแก้ไขคำตอบ</li>
+                        <li>เล่นได้ <strong>ครั้งเดียว</strong> เท่านั้น</li>
+                    </ul>
+                </div>
+            </div>
+            <button class="btn btn-success btn-lg w-100" onclick="startQuiz()">ฉันยอมรับและเริ่มจับเวลา</button>
+        </div>
+
+        <div id="view-quiz" class="hidden">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <span class="text-muted">คำถามที่</span>
+                    <h2 class="mb-0"><span id="q-current">1</span>/<span id="q-total">100</span></h2>
+                </div>
+                <div class="timer-box" id="timer">15:00</div>
+            </div>
+            
+            <div class="card mb-4 border-0 shadow-sm bg-light">
+                <div class="card-body p-4">
+                    <h4 class="card-title lh-base" id="question-text">Loading...</h4>
+                </div>
+            </div>
+
+            <div id="options-container" class="d-grid gap-3">
+                </div>
+        </div>
+
+        <div id="view-result" class="hidden">
+            <div class="text-center mb-4">
+                <h2 class="fw-bold">สรุปผลคะแนน</h2>
+                <p class="text-muted">ผู้สอบ: <span id="result-name"></span></p>
+                
+                <div class="card border-primary mb-3 mx-auto" style="max-width: 400px;">
+                    <div class="card-body">
+                        <h1 class="display-3 fw-bold text-primary"><span id="score-text">0</span></h1>
+                        <p class="mb-0 text-muted">เต็ม 100 คะแนน</p>
+                    </div>
+                </div>
+
+                <div class="alert alert-success d-inline-block px-5">
+                    รางวัลสะสม: <strong class="fs-4"><span id="money-text">0</span> บาท</strong>
+                </div>
+            </div>
+
+            <hr>
+            <h3 class="mb-3 text-center">📝 เฉลยคำตอบ (Review)</h3>
+            <div class="alert alert-light border small text-center">
+                <span class="badge bg-success me-2">สีเขียว</span> = คำตอบที่ถูกต้อง | 
+                <span class="badge bg-danger">สีแดง</span> = คำตอบที่คุณตอบผิด
+            </div>
+            
+            <div id="review-container"></div>
+            
+            <div class="text-center mt-5">
+                <p class="text-danger small">*สิ้นสุดการสอบ ไม่สามารถทำซ้ำได้</p>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script src="questions.js"></script>
+
+<script>
+    // Config
+    const TOTAL_QUESTIONS_TO_PLAY = 100; // จำนวนข้อที่จะดึงมาเล่น
+    const TIME_LIMIT_MINUTES = 20;
+
+    // State
+    let currentPlayer = "";
+    let activeQuestions = []; // เก็บ 100 ข้อที่สุ่มมา
+    let userAnswers = [];     // เก็บคำตอบของผู้เล่น (index)
+    let currentQuestionIndex = 0;
+    let timerInterval;
+    let timeLeft = TIME_LIMIT_MINUTES * 60;
+
+    window.onload = function() {
+        document.getElementById('pool-size').innerText = poolQuestions.length;
+        
+        // เช็คประวัติเก่า
+        const savedData = localStorage.getItem('quizData_v2'); // เปลี่ยน key ป้องกันชนอันเก่า
+        if(savedData) {
+            const data = JSON.parse(savedData);
+            renderResultPage(data.name, data.score, data.questions, data.answers);
+        }
+    };
+
+    function switchView(viewId) {
+        document.querySelectorAll('.app-container > div').forEach(div => div.classList.add('hidden'));
+        document.getElementById(viewId).classList.remove('hidden');
+        window.scrollTo(0,0);
+    }
+
+    // --- Logic การสุ่มคำถาม (Fisher-Yates Shuffle) ---
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    function goToMenu() {
+        const nameInput = document.getElementById('playerName').value.trim();
+        if(!nameInput) return alert("กรุณากรอกชื่อ");
+        currentPlayer = nameInput;
+        document.getElementById('display-name').innerText = currentPlayer;
+        switchView('view-menu');
+    }
+
+    function showRules() { switchView('view-rules'); }
+
+    function startQuiz() {
+        // 1. สุ่มและตัดมา 100 ข้อ
+        if(poolQuestions.length < TOTAL_QUESTIONS_TO_PLAY) {
+            alert(`ข้อสอบในคลังมีไม่พอ (${poolQuestions.length} ข้อ) ระบบจะใช้เท่าที่มี`);
+            activeQuestions = shuffleArray([...poolQuestions]);
+        } else {
+            activeQuestions = shuffleArray([...poolQuestions]).slice(0, TOTAL_QUESTIONS_TO_PLAY);
+        }
+
+        // 2. เตรียมตัวแปร
+        userAnswers = new Array(activeQuestions.length).fill(null); // จองที่ว่าง
+        currentQuestionIndex = 0;
+        document.getElementById('q-total').innerText = activeQuestions.length;
+        
+        // 3. เริ่ม
+        switchView('view-quiz');
+        loadQuestion();
+        startTimer();
+    }
+
+    function loadQuestion() {
+        if(currentQuestionIndex >= activeQuestions.length) {
+            finishQuiz();
+            return;
+        }
+
+        const q = activeQuestions[currentQuestionIndex];
+        document.getElementById('q-current').innerText = currentQuestionIndex + 1;
+        document.getElementById('question-text').innerText = q.question;
+
+        const optionsDiv = document.getElementById('options-container');
+        optionsDiv.innerHTML = "";
+
+        q.options.forEach((opt, index) => {
+            const btn = document.createElement('button');
+            btn.className = "btn btn-outline-dark text-start p-3 fs-5";
+            btn.innerText = opt;
+            btn.onclick = () => selectAnswer(index);
+            optionsDiv.appendChild(btn);
+        });
+    }
+
+    function selectAnswer(selectedIndex) {
+        // บันทึกคำตอบ
+        userAnswers[currentQuestionIndex] = selectedIndex;
+        
+        // ไปข้อถัดไป
+        currentQuestionIndex++;
+        loadQuestion();
+    }
+
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            const m = Math.floor(timeLeft / 60);
+            const s = timeLeft % 60;
+            document.getElementById('timer').innerText = `${m}:${s < 10 ? '0'+s : s}`;
+
+            if(timeLeft <= 0) {
+                clearInterval(timerInterval);
+                finishQuiz();
+            }
+        }, 1000);
+    }
+
+    function finishQuiz() {
+        clearInterval(timerInterval);
+
+        // คำนวณคะแนน
+        let score = 0;
+        activeQuestions.forEach((q, idx) => {
+            if(userAnswers[idx] === q.answer) score++;
+        });
+
+        // Save Data
+        const resultData = {
+            name: currentPlayer,
+            score: score,
+            questions: activeQuestions, // ต้องเซฟชุดคำถามที่สุ่มได้ไปด้วย เพื่อใช้เฉลย
+            answers: userAnswers,
+            timestamp: new Date().toISOString()
+        };
+        localStorage.setItem('quizData_v2', JSON.stringify(resultData));
+
+        renderResultPage(currentPlayer, score, activeQuestions, userAnswers);
+    }
+
+    // ฟังก์ชันแสดงผลและเฉลย (Highlight)
+    function renderResultPage(name, score, questions, answers) {
+        document.getElementById('result-name').innerText = name;
+        document.getElementById('score-text').innerText = score;
+        document.getElementById('money-text').innerText = score;
+
+        const reviewContainer = document.getElementById('review-container');
+        reviewContainer.innerHTML = ""; // Clear old
+
+        // Loop สร้างเฉลย
+        questions.forEach((q, idx) => {
+            const userAns = answers[idx];
+            const isCorrect = (userAns === q.answer);
+            
+            // สร้าง Card สำหรับแต่ละข้อ
+            const card = document.createElement('div');
+            card.className = "card mb-3 border-0 bg-white shadow-sm";
+            
+            let optionsHtml = "";
+            q.options.forEach((opt, optIdx) => {
+                let optClass = "ans-option";
+                let icon = "";
+
+                // Logic การใส่สี
+                if(optIdx === q.answer) {
+                    optClass += " ans-correct"; // เฉลย (สีเขียว)
+                    icon = " ✅";
+                } else if(optIdx === userAns && optIdx !== q.answer) {
+                    optClass += " ans-wrong";   // ตอบผิด (สีแดง)
+                    icon = " ❌";
+                }
+
+                // ถ้าข้อนี้ผู้เล่นเลือกช้อยส์นี้ (ไม่ว่าจะถูกหรือผิด) ให้ใส่ border หนาหน่อย
+                if (optIdx === userAns) {
+                    optClass += " border-2 border-dark";
+                }
+
+                optionsHtml += `<div class="${optClass}">${opt} ${icon}</div>`;
+            });
+
+            card.innerHTML = `
+                <div class="card-body">
+                    <h6 class="fw-bold text-secondary">ข้อที่ ${idx + 1}</h6>
+                    <h5 class="card-title mb-3">${q.question}</h5>
+                    ${optionsHtml}
+                </div>
+            `;
+            reviewContainer.appendChild(card);
+        });
+
+        switchView('view-result');
+    }
+
+</script>
+
+</body>
+</html>
